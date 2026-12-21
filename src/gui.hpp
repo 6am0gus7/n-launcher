@@ -49,6 +49,7 @@ public:
     bool is_english()const{return english;}
     bool beta_channel()const{return beta_updates;}
     bool allow_exploit_manual()const{return allow_exploit_donors;}
+    bool auto_mtp_enabled()const{return auto_mtp;}
     std::string game_language_code()const;
     const char* tr(const char* pt,const char* en)const{return english?en:pt;}
     bool begin_startup_check(Action requested,bool operation_active);
@@ -84,7 +85,7 @@ private:
     std::string donor_reqs;
     std::uint64_t selected_donor{};
     nx2link::MemoryProfile memory{};std::string update_version;uint64_t update_size{};
-    bool working{},cancel{},automatic_updates{true},startup_check_pending{true},english{},beta_updates{},opt_sd_saves{true},opt_standin{true},opt_debug_log{},allow_exploit_donors{};unsigned opt_gpu_mb{};float progress{-1};
+    bool working{},cancel{},automatic_updates{true},startup_check_pending{true},english{},beta_updates{},opt_sd_saves{true},opt_standin{true},opt_debug_log{},allow_exploit_donors{},auto_mtp{true};unsigned opt_gpu_mb{};float progress{-1};
     std::string update_notice;
     std::size_t message_scroll{};unsigned frames{};
 };

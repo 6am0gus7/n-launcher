@@ -171,7 +171,7 @@ void Menu::scan(){
 std::string Menu::game_language_code()const{
     return (game_lang>=0&&game_lang<kGameLangCount)?std::string(kGameLangs[game_lang].code):std::string{};
 }
-void Menu::start(){auto cfg=Flow::ReadSettings(Flow::kMenuCfg);automatic_updates=cfg["check_updates"]!="0";startup_check_pending=automatic_updates;english=cfg["language"]=="en";beta_updates=cfg["update_channel"]=="beta";allow_exploit_donors=cfg["allow_exploit_donors"]=="1";library_filter=cfg["library_filter"]=="folder"?1:cfg["library_filter"]=="extracted"?2:0;game_lang=find_game_lang(cfg["game_language"]);if(cfg.count("games")&&Flow::IsFolder(cfg["games"]))folder=cfg["games"];scan();}
+void Menu::start(){auto cfg=Flow::ReadSettings(Flow::kMenuCfg);automatic_updates=cfg["check_updates"]!="0";startup_check_pending=automatic_updates;english=cfg["language"]=="en";beta_updates=cfg["update_channel"]=="beta";allow_exploit_donors=cfg["allow_exploit_donors"]=="1";auto_mtp=cfg["auto_mtp"]!="0";library_filter=cfg["library_filter"]=="folder"?1:cfg["library_filter"]=="extracted"?2:0;game_lang=find_game_lang(cfg["game_language"]);if(cfg.count("games")&&Flow::IsFolder(cfg["games"]))folder=cfg["games"];scan();}
 void Menu::folders(){dirs=Flow::ListFolders(picker);dirs.erase(std::remove_if(dirs.begin(),dirs.end(),[](const std::string& s){auto tail=s.size()>=4?s.substr(s.size()-4):"";std::transform(tail.begin(),tail.end(),tail.begin(),[](unsigned char c){return std::tolower(c);});return tail==".nup"||tail==".nsp"||tail==".nsz"||tail==".xci";}),dirs.end());folder_cursor=0;}
 std::vector<std::string> Menu::message_lines(){
     std::vector<std::string> lines;std::istringstream input(detail);std::string paragraph;
@@ -350,8 +350,8 @@ Request Menu::update(Keys k){
     }
     if(screen==Screen::Settings){
         if(k.b){screen=Screen::Library;return {};}
-        if(k.up)settings_cursor=(settings_cursor+5)%6;
-        if(k.down)settings_cursor=(settings_cursor+1)%6;
+        if(k.up)settings_cursor=(settings_cursor+6)%7;
+        if(k.down)settings_cursor=(settings_cursor+1)%7;
         if(k.a||k.left||k.right){
             auto cfg=Flow::ReadSettings(Flow::kMenuCfg);
             if(settings_cursor==0){
@@ -376,7 +376,7 @@ Request Menu::update(Keys k){
                 cfg["game_language"]=kGameLangs[next].code;
                 if(Flow::WriteSettings(Flow::kMenuCfg,cfg))game_lang=next;
                 else report(tr("Não foi possível salvar","Could not save"),tr("A preferência anterior foi mantida.","The previous preference was kept."));
-            }else{
+            }else if(settings_cursor==5){
                 const bool next=!allow_exploit_donors;
                 cfg["allow_exploit_donors"]=next?"1":"0";
                 if(Flow::WriteSettings(Flow::kMenuCfg,cfg)){
@@ -387,6 +387,11 @@ Request Menu::update(Keys k){
                                   "Exploit titles (Civilization VII, SmileBASIC 4, and Seedsow Lullaby) now appear in MANUAL donor selection (Y → Donor) marked [EXPLOIT!].\n\nThey are NEVER chosen in automatic mode.\n\nOnly pick a title you do NOT use to trigger your exploit — using your active exploit title as a donor may affect or overwrite its exploit save!"));
                     }
                 }else report(tr("Não foi possível salvar","Could not save"),tr("A preferência anterior foi mantida.","The previous preference was kept."));
+            }else{
+                const bool next=!auto_mtp;
+                cfg["auto_mtp"]=next?"1":"0";
+                if(Flow::WriteSettings(Flow::kMenuCfg,cfg))auto_mtp=next;
+                else report(tr("Não foi possível salvar","Could not save"),tr("A preferência anterior foi mantida.","The previous preference was kept."));
             }
         }
         return {};
@@ -879,14 +884,15 @@ void Menu::draw(Canvas& c){
         }
         c.FillRoundRect(238,126,805,476,22,panel);
         if(screen==Screen::Settings){
-            text(c,270,170,tr("Ajustes do aplicativo","App settings"),26);
+            text(c,270,168,tr("Ajustes do aplicativo","App settings"),26);
             const char* s_labels[]={
                 tr("Verificar atualizações ao abrir","Check for updates on startup"),
                 tr("Idioma do menu / Language","Menu language / Idioma"),
                 tr("Canal de atualização","Update channel"),
                 tr("Filtro da biblioteca","Library filter"),
                 tr("Idioma dos jogos (Switch 2)","Game language (Switch 2)"),
-                tr("Doador manual de exploit (SW1)","Manual exploit donor (SW1)")
+                tr("Doador manual de exploit (SW1)","Manual exploit donor (SW1)"),
+                tr("Auto-MTP ao conectar USB","Auto-MTP on USB connect")
             };
             const char* gl_val=english?kGameLangs[game_lang].en:kGameLangs[game_lang].pt;
             const char* s_values[]={
@@ -895,13 +901,14 @@ void Menu::draw(Canvas& c){
                 beta_updates?tr("Testes (Beta)","Test (Beta)"):tr("Estável","Stable"),
                 filter_label,
                 gl_val,
-                allow_exploit_donors?tr("Permitido (risco!)","Allowed (risk!)"):tr("Bloqueado","Blocked")
+                allow_exploit_donors?tr("Permitido (risco!)","Allowed (risk!)"):tr("Bloqueado","Blocked"),
+                auto_mtp?tr("Ativado","Enabled"):tr("Desativado","Disabled")
             };
-            for(int i=0;i<6;++i){
-                int y=192+i*44;
-                c.FillRoundRect(265,y,750,38,9,settings_cursor==i?MakeColor(36,72,69):bg);
-                text(c,283,y+26,s_labels[i],18,settings_cursor==i?accent:white);
-                text(c,785,y+26,fit(s_values[i],215,16),16,accent);
+            for(int i=0;i<7;++i){
+                int y=188+i*39;
+                c.FillRoundRect(265,y,750,34,9,settings_cursor==i?MakeColor(36,72,69):bg);
+                text(c,283,y+23,s_labels[i],17,settings_cursor==i?accent:white);
+                text(c,785,y+23,fit(s_values[i],215,16),16,accent);
             }
             const char* s_help=settings_cursor==0
                 ?tr("Ao abrir o N Launcher, consulta se existe uma nova versão. Você confirma antes de baixar e instalar. A opção R continua disponível.",
@@ -918,8 +925,11 @@ void Menu::draw(Canvas& c){
                 :settings_cursor==4
                 ?tr("Força o idioma informado aos jogos Switch 2 (.nup) mesmo com o console em inglês (ex.: CivSwitch). Sistema mantém o idioma padrão do console.",
                     "Overrides the language reported to Switch 2 (.nup) games even when the console is in English (e.g., CivSwitch). System keeps the console default.")
-                :tr("Permite listar jogos de exploit (Civ VII, SmileBASIC 4, Seedsow) na escolha MANUAL de doador. Nunca são usados no automático. Risco de afetar o desbloqueio!",
-                    "Allows exploit titles (Civ VII, SmileBASIC 4, Seedsow) in MANUAL donor selection. Never used automatically. Risk of affecting your exploit save!");
+                :settings_cursor==5
+                ?tr("Permite listar jogos de exploit (Civ VII, SmileBASIC 4, Seedsow) na escolha MANUAL de doador. Nunca são usados no automático. Risco de afetar o desbloqueio!",
+                    "Allows exploit titles (Civ VII, SmileBASIC 4, Seedsow) in MANUAL donor selection. Never used automatically. Risk of affecting your exploit save!")
+                :tr("Abre o Modo USB (MTP) automaticamente ao conectar um cabo de dados ao PC fora do dock (ignora carregadores). Fecha ao desconectar o cabo ou pressionar B.",
+                    "Automatically opens USB Mode (MTP) when a PC data cable is connected outside the dock (ignores chargers). Closes when unplugged or on B.");
             int y=476;for(const auto& row:WrapLines(font,s_help,16,720)){text(c,273,y,row,16,muted);y+=23;}
             text(c,273,578,tr("A / Esq / Dir  Alterar   ·   B  Voltar","A / Left / Right  Change   ·   B  Back"),18,accent);
         }else if(screen==Screen::Picker){
